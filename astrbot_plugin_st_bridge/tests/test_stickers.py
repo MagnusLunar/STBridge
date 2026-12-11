@@ -163,7 +163,8 @@ class StickerConsoleTests(unittest.IsolatedAsyncioTestCase):
                 "name": "琴音",
                 "model_name": "",
                 "default_emotion": "无感情",
-                "emotions": {"无感情": {}, HAPPY: {}},
+                # Irodori (the default engine) lists the emotions that have a caption or an emoji.
+                "emotions": {"无感情": {"caption": "普通に。"}, HAPPY: {"emoji": "😊"}},
             }
         }) or config.update(default_character="琴音"))
 

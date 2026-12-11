@@ -276,7 +276,8 @@ class MacroTests(unittest.TestCase):
         self.assertEqual(set(values), set(MACRO_KEYS))
 
 
-EMOTIONS = {"开心": {}, "生气": {}, "认真": {}}
+# Irodori (the default engine) counts an emotion once it has a caption or an emoji.
+EMOTIONS = {"开心": {"caption": "嬉しそうに。"}, "生气": {"emoji": "😠"}, "认真": {"caption": "真剣に。"}}
 
 
 class FlowBase(unittest.IsolatedAsyncioTestCase):
@@ -347,6 +348,27 @@ class RecordingTests(FlowBase):
     async def test_a_reply_without_any_tag_records_nothing(self):
         await self.reply('☆‹a›"1"')
         self.assertEqual(self.emotions("global"), [])
+
+    async def test_gpt_sovits_records_an_emotion_that_is_only_a_reference_audio_folder(self):
+        # The console's "新情绪" upload makes a folder, not a manual profile (2026-12-11 report).
+        import wave
+
+        folder = self.store.audio_dir / "kotone" / "惊讶"
+        folder.mkdir(parents=True)
+        with wave.open(str(folder / "えっ、本当ですか.wav"), "wb") as handle:
+            handle.setnchannels(1)
+            handle.setsampwidth(2)
+            handle.setframerate(16000)
+            handle.writeframes(b"\x00\x00" * 16000 * 4)
+
+        def to_gpt(config):
+            config["tts"]["engine"] = "gpt_sovits"
+            config["models"]["kotone"] = {"gpt_model_path": "", "sovits_model_path": "", "reference_audio_root": ""}
+            config["characters"]["琴音"]["model_name"] = "kotone"
+
+        await self.store.update(to_gpt)
+        await self.reply('[情绪:惊讶]☆‹a›"1"')
+        self.assertEqual((self.emotions("global"), self.emotions("owner")), (["惊讶"], ["惊讶"]))
 
     async def test_an_emotion_that_is_not_configured_is_not_recorded(self):
         self.module.test_logger.infos.clear()

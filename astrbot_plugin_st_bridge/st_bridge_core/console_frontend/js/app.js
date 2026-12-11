@@ -130,6 +130,7 @@ import {
   dirtyTabs,
   emotionNames,
   emotionStatusText,
+  consoleErrorText,
   FEATURE_LINKS,
   hashFor,
   layoutRows,
@@ -250,7 +251,7 @@ function notify(text, isError = false) {
 let errorTimer = null;
 function showError(error) {
   console.error(error);
-  $("console-error-text").textContent = error instanceof Error ? error.message : String(error);
+  $("console-error-text").textContent = consoleErrorText(error instanceof Error ? error.message : String(error));
   $("console-error").hidden = false;
   clearTimeout(errorTimer);
   errorTimer = setTimeout(() => { $("console-error").hidden = true; }, 8000);

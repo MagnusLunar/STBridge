@@ -519,6 +519,16 @@ export function coverErrorText(kind) {
   return `失败（${text}）`;
 }
 
+// Backend error texts a user can fix themselves, in words they can act on (everything else is shown as is).
+const CONSOLE_ERRORS = {
+  "invalid emotion": "情绪名只能用汉字、英文字母、数字、下划线 _ 和连字符 -，1～40 个字（不能有假名、空格、标点和 emoji）"
+};
+
+export function consoleErrorText(message) {
+  const text = String(message ?? "");
+  return CONSOLE_ERRORS[text] || text;
+}
+
 export const MUSIC_SOURCES = { wy: "网易云", qq: "QQ 音乐", kw: "酷我", kg: "酷狗", mg: "咪咕", qi: "千千" };
 
 export function sourceLabel(code) {

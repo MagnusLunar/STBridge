@@ -34,11 +34,13 @@ class TtsMixin:
                     None, None, "StoreUnavailable", None, 0, 0,
                 )
             else:
+                tts = self._tts
                 selection = select_tts_profile(
                     store.config,
                     requested,
                     no_tag_reason=no_tag_reason,
                     default_audio_dir=store.audio_dir,
+                    engine=getattr(tts, "engine", None) if tts is not None else None,
                 )
                 profile, used, reason, source, candidates, pick = (
                     selection.profile,

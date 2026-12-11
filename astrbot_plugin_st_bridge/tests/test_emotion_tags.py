@@ -161,12 +161,19 @@ class TtsProfileSelectionTests(unittest.TestCase):
         selection = select_tts_profile(self.config, None, no_tag_reason="InvalidTag")
         self.assertEqual(selection, type(selection)(None, None, "InvalidTag"))
 
-    def test_missing_character_attaches_nothing(self):
+    def test_a_missing_default_character_falls_back_to_the_first_one(self):
+        # The same pick as the ST macros, the mood and the sticker page (active_character).
         for name in ("", "nobody", None):
             with self.subTest(name=name):
                 self.config["default_character"] = name
                 selection = select_tts_profile(self.config, "happy")
-                self.assertEqual(selection, type(selection)(None, None, "NoCharacter"))
+                self.assertEqual((selection.emotion, selection.reason), ("happy", None))
+                self.assertEqual(selection.profile["character"], "琴音")
+
+    def test_no_character_at_all_attaches_nothing(self):
+        self.config["characters"] = {}
+        selection = select_tts_profile(self.config, "happy")
+        self.assertEqual(selection, type(selection)(None, None, "NoCharacter"))
 
     def test_models_are_only_included_as_a_complete_pair(self):
         self.config["models"]["kotone"]["sovits_model_path"] = ""

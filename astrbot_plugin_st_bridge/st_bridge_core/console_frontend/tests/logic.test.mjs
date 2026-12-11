@@ -743,6 +743,12 @@ test("feature links point at a page and a tab", () => {
   for (const link of L.FEATURE_LINKS) assert.ok(L.visiblePages().includes(L.splitTarget(link.target).page), link.key);
 });
 
+test("a bad emotion name is explained in Chinese; other errors stay as they are", () => {
+  assert.match(L.consoleErrorText("invalid emotion"), /汉字.*1～40 个字/);
+  assert.equal(L.consoleErrorText("character not found"), "character not found");
+  assert.equal(L.consoleErrorText(undefined), "");
+});
+
 test("emotion cards: names merged, status text per engine", () => {
   assert.deepEqual(L.emotionNames(["happy", "sad"], ["sad", "angry"]), ["happy", "sad", "angry"]);
   assert.deepEqual(L.emotionNames([], []), []);

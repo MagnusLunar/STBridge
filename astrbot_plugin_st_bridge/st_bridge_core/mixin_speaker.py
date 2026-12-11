@@ -58,6 +58,7 @@ class SpeakerMixin:
                 value=speaker.value if speaker is not None else None,
                 speaker_label=label,
                 song_allowed=allowed,
+                audio_dir=getattr(store, "audio_dir", None),
                 **self._mood_texts(),
             )
         except Exception as error:
@@ -86,7 +87,7 @@ class SpeakerMixin:
             if emotion is None:
                 return
             store = self._emotion_store
-            known = configured_emotions(store.config) if store is not None else []
+            known = configured_emotions(store.config, getattr(store, "audio_dir", None)) if store is not None else []
             if emotion not in known:
                 logger.info("[STBridge] Mood not recorded (emotion not configured)")
                 return

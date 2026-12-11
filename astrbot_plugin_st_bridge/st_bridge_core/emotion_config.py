@@ -1183,6 +1183,80 @@ def _tts_profile(
     return result
 
 
+def active_character(config: Any) -> tuple[str, dict[str, Any]] | None:
+    """(name, character) in use: the default character, else the first one; None when there is none.
+
+    The same pick as active_identity, so the voice, the ST macros, the mood and the sticker page agree.
+    """
+    try:
+        characters = config.get("characters", {})
+        if not isinstance(characters, dict):
+            return None
+        name = config.get("default_character")
+        character = characters.get(name) if isinstance(name, str) and name else None
+        if isinstance(character, dict):
+            return name, character
+        for name, character in characters.items():
+            if isinstance(character, dict):
+                return name, character
+    except AttributeError:
+        pass
+    return None
+
+
+def _active_engine(config: Any) -> str:
+    try:
+        engine = config.get("tts", {}).get("engine")
+    except AttributeError:
+        engine = None
+    return engine if engine in TTS_ENGINES else default_tts_settings()["engine"]
+
+
+def available_emotions(
+    config: Any,
+    default_audio_dir: Path | None = None,
+    *,
+    engine: str | None = None,
+    discover: Callable[[Any], dict[str, list[dict[str, Any]]]] = discover_emotions,
+) -> list[str]:
+    """The emotions the character in use can be voiced with; the list the ST macro, the mood and the stickers use.
+
+    The same rule as the console's ST preset prompt (logic.js buildPresetPrompt):
+    GPT-SoVITS: the model's emotion folders with at least one usable audio, then manual profiles with a
+    reference audio path; Irodori: manual profiles with a caption or an emoji. With none, the character's
+    default emotion, else the global default emotion, else nothing.
+    """
+    picked = active_character(config)
+    character = picked[1] if picked is not None else None
+    names: list[str] = []
+    if character is not None:
+        manual = character.get("emotions")
+        manual = manual if isinstance(manual, dict) else {}
+        if (engine or _active_engine(config)) == "gpt_sovits":
+            root = model_audio_root_path(config, character.get("model_name"), default_audio_dir)
+            found = discover(root) if root is not None else {}
+            names.extend(name for name, audios in found.items() if any(audio.get("usable") for audio in audios))
+            names.extend(
+                name for name, profile in manual.items()
+                if isinstance(profile, dict) and _has_style(profile.get("ref_audio_path")) and name not in names
+            )
+        else:
+            names.extend(
+                name for name, profile in manual.items()
+                if isinstance(profile, dict) and (_has_style(profile.get("caption")) or _has_style(profile.get("emoji")))
+            )
+    if names:
+        return names
+    try:
+        fallbacks = (character.get("default_emotion") if character is not None else None, config.get("default_emotion"))
+    except AttributeError:
+        return []
+    for fallback in fallbacks:
+        if isinstance(fallback, str) and fallback:
+            return [fallback]
+    return []
+
+
 def select_tts_profile(
     config: dict[str, Any],
     requested: str | None,
@@ -1192,24 +1266,22 @@ def select_tts_profile(
     default_audio_dir: Path | None = None,
     rng: random.Random | None = None,
     discover: Callable[[Any], dict[str, list[dict[str, Any]]]] = discover_emotions,
+    engine: str | None = None,
 ) -> TtsSelection:
     """Pick the requested emotion, then the character default, then the global default.
 
     For each emotion a manual profile with an existing audio file wins; otherwise
     one usable file from the model's <root>/<emotion>/ folder is chosen at random
     (carrying the same-named manual profile's parameters and Irodori style); a
-    manual profile with only a caption/emoji and no audio is returned as "style".
-    reason is None only when the requested emotion was used without fallback.
+    manual profile with only a caption/emoji and no audio is returned as "style",
+    except for GPT-SoVITS (``engine``), which cannot use a style: there the search goes on.
+    The character is the one in use (active_character). reason is None only when the
+    requested emotion was used without fallback.
     """
-    character_name = config.get("default_character")
-    characters = config.get("characters", {})
-    character = (
-        characters.get(character_name)
-        if isinstance(character_name, str) and character_name and isinstance(characters, dict)
-        else None
-    )
-    if not isinstance(character, dict):
+    picked = active_character(config)
+    if picked is None:
         return TtsSelection(None, None, "NoCharacter")
+    character_name, character = picked
 
     emotions = character.get("emotions")
     if not isinstance(emotions, dict):
@@ -1242,7 +1314,7 @@ def select_tts_profile(
             profile = _tts_profile(config, character_name, character, name, params, "directory")
             return TtsSelection(profile, name, reason, "directory", len(usable), index + 1)
 
-        if isinstance(manual, dict) and (
+        if engine != "gpt_sovits" and isinstance(manual, dict) and (
             _has_style(manual.get("caption")) or _has_style(manual.get("emoji"))
         ):
             profile = _tts_profile(config, character_name, character, name, _profile_params(manual), "style")

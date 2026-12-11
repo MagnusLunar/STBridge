@@ -73,6 +73,7 @@ from .emotion_config import (
     affinity_settings,
     affinity_tier_name,
     affinity_track,
+    available_emotions,
     default_config,
     default_nickname,
     default_st_name,
@@ -976,19 +977,16 @@ def _sticker_store(request: web.Request) -> StickerStore:
     return store
 
 
-def _sticker_emotions(config: dict[str, Any]) -> list[str]:
-    """Emotion names of the default character: the groups the sticker page shows."""
-    characters = config.get("characters", {})
-    character = characters.get(config.get("default_character", ""))
-    if character is None and characters:
-        character = next(iter(characters.values()))
-    return list((character or {}).get("emotions", {}))
+def _sticker_emotions(config: dict[str, Any], audio_dir: Path | None = None) -> list[str]:
+    """The groups the sticker page shows: the emotions the character in use can be voiced with (as the ST macro)."""
+    return available_emotions(config, audio_dir)
 
 
 async def _get_stickers(request: web.Request) -> web.Response:
     store = _sticker_store(request)
-    config = request.app[_STORE_KEY].config
-    groups = await asyncio.to_thread(store.groups, _sticker_emotions(config))
+    config_store = request.app[_STORE_KEY]
+    config = config_store.config
+    groups = await asyncio.to_thread(store.groups, _sticker_emotions(config, config_store.audio_dir))
     return _json({
         "settings": sticker_settings(config),
         "max_bytes": MAX_STICKER_BYTES,
@@ -1653,7 +1651,7 @@ async def _test_tts(request: web.Request) -> web.Response:
                 name: {**character_data, "emotions": {**(character_data.get("emotions") or {}), emotion: checked}},
             },
         }
-    selection = select_tts_profile(config, emotion, default_audio_dir=store.audio_dir)
+    selection = select_tts_profile(config, emotion, default_audio_dir=store.audio_dir, engine=getattr(tts, "engine", None))
     started = time.monotonic()
     try:
         audio = await tts.synthesize(text.strip(), selection.profile)

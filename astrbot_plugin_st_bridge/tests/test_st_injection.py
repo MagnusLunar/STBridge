@@ -232,7 +232,7 @@ class TierDescriptionTests(unittest.TestCase):
 class MacroTests(unittest.TestCase):
     def config(self):
         config = default_config()
-        config["characters"] = {"琴音": {"emotions": {"开心": {}, "害羞": {}}, "nickname": "琴音", "st_name": "藤田琴音"}}
+        config["characters"] = {"琴音": {"emotions": {"开心": {"caption": "嬉しそうに話す。"}, "害羞": {"emoji": "🫣"}}, "nickname": "琴音", "st_name": "藤田琴音"}}
         config["default_character"] = "琴音"
         return config
 
@@ -472,7 +472,7 @@ class PluginMacroTests(unittest.IsolatedAsyncioTestCase):
         core = self.plugin._core
         core._emotion_store = ConfigStore(self.root)
         core._emotion_store.config["characters"] = {
-            "琴音": {"emotions": {"开心": {}, "害羞": {}}, "nickname": "琴音", "st_name": "藤田琴音"}
+            "琴音": {"emotions": {"开心": {"caption": "嬉しそうに話す。"}, "害羞": {"emoji": "🫣"}}, "nickname": "琴音", "st_name": "藤田琴音"}
         }
         core._emotion_store.config["default_character"] = "琴音"
         core._affinity_store = AffinityStore(self.root, owner_key=user_key("qq-platform", "qq-user"))

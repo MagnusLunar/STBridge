@@ -21,6 +21,7 @@ from .emotion_config import (
     affinity_settings,
     affinity_tier_name,
     affinity_track,
+    available_emotions,
 )
 
 TARGETS = ("preset", "worldbook")
@@ -57,7 +58,7 @@ MAX_MACRO_VALUE_CHARS = 1000
 MOOD_EMPTY_TEXT = "还没有记录（按平常的状态）"
 
 MACRO_DESCRIPTIONS = {
-    "emotions": "当前角色在“角色和情绪”页配置的情绪，用“、”连接",
+    "emotions": "当前角色能用的情绪（与“角色和情绪”页的 ST 预设提示词相同），用“、”连接",
     "group_tag": "群友发言前缀（好感度页“群友发言前缀”）",
     "speaker": "本轮发言人：群友是它的昵称标签，主人留空时由扩展填成 ST 当前用户名",
     "affinity": "本轮发言人的好感度数值",
@@ -271,21 +272,12 @@ def injection_settings(config: Any) -> dict[str, Any]:
 # --- per-turn macro values --------------------------------------------------------------------------------
 
 
-def configured_emotions(config: Any) -> list[str]:
-    """Emotion names of the character in use (the same pick as the identity: default, else the first)."""
-    try:
-        characters = config.get("characters", {})
-        name = config.get("default_character", "")
-        character = characters.get(name) if isinstance(characters, dict) else None
-        if character is None and isinstance(characters, dict) and characters:
-            character = next(iter(characters.values()))
-        names = list(character.get("emotions", {})) if isinstance(character, dict) else []
-        if not names:
-            fallback = config.get("default_emotion")
-            names = [fallback] if isinstance(fallback, str) and fallback else []
-        return names
-    except AttributeError:
-        return []
+def configured_emotions(config: Any, audio_dir: Path | None = None) -> list[str]:
+    """Emotion names of the character in use, by the voice engine's rule (see available_emotions).
+
+    ``audio_dir`` is the store's default reference-audio directory (GPT-SoVITS emotion folders live under it).
+    """
+    return available_emotions(config, audio_dir)
 
 
 def _tier_description(track: dict[str, Any], value: int, nickname: str) -> str:
@@ -304,14 +296,18 @@ def build_macros(
     song_allowed: bool = False,
     mood: str = MOOD_EMPTY_TEXT,
     owner_mood: str = MOOD_EMPTY_TEXT,
+    audio_dir: Path | None = None,
 ) -> dict[str, str]:
-    """The `{{stbridge_*}}` values for one turn: every key, every value a string."""
+    """The `{{stbridge_*}}` values for one turn: every key, every value a string.
+
+    ``audio_dir``: the store's default reference-audio directory, for the GPT-SoVITS emotion folders.
+    """
     settings = affinity_settings(config)
     own = affinity_track(settings, track)
     number = own["initial_value"] if value is None else value
     group = track == GROUP_TRACK
     return {
-        "emotions": "、".join(configured_emotions(config)),
+        "emotions": "、".join(configured_emotions(config, audio_dir)),
         "group_tag": settings["group"]["role_tag"],
         "speaker": speaker_label if group else "",
         "affinity": str(number),
